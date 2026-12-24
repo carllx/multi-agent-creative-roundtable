@@ -279,6 +279,26 @@ class TestT05EvaluationAndExtensionSeam(unittest.TestCase):
         # 仅文案变化退回定点返工
         self.assertEqual(report.verdicts[0].verdict, VerdictStatus.TARGETED_REWORK)
 
+    def test_extension_filters_section_5_by_value_mode(self):
+        """解析 templates/extension.md 第 5 节时按 value_mode 过滤，不混入异模式判据。"""
+        md = """
+- **项目标识（project_id）**：PRJ-MODE-01
+- **价值模式（value_mode）**：`non_commercial`
+
+### 1. 硬条件清单
+- 硬条件 1：校园无障碍导视
+
+### 5. 价值判据插槽（按 value_mode 切换）
+- **若为 `commercial`（商品）**：
+  - 售前可感细节与购买理由：礼品溢价
+- **若为 `non_commercial`（非商品）**：
+  - 核心体验目标：三秒内可辨识方向
+  - 可观察成功证据：现场错行率下降
+"""
+        ext = ProjectExtension.from_markdown(md)
+        self.assertEqual(ext.value_mode, ValueMode.NON_COMMERCIAL)
+        self.assertEqual(ext.value_criteria, ("三秒内可辨识方向", "现场错行率下降"))
+
 
 if __name__ == "__main__":
     unittest.main()

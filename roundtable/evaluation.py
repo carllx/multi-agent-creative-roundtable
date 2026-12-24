@@ -70,8 +70,8 @@ class ProjectExtension:
         commercial_compliance = dict(_parse_kv_bullets(sections.get("2", "")))
         production_quote = dict(_parse_kv_bullets(sections.get("3", "")))
         cultural_context = dict(_parse_kv_bullets(sections.get("4", "")))
-        value_criteria = tuple(
-            val for _, val in _parse_kv_bullets(sections.get("5", "")) if val
+        value_criteria = _filter_value_criteria_by_mode(
+            sections.get("5", ""), ValueMode(normalized_mode)
         )
         return cls(
             project_id=project_id,
@@ -82,6 +82,23 @@ class ProjectExtension:
             cultural_context=cultural_context,
             value_criteria=value_criteria,
         )
+
+
+def _filter_value_criteria_by_mode(section_text: str, mode: ValueMode) -> tuple[str, ...]:
+    """按 value_mode 过滤第 5 节价值判据，避免混入异模式判据。"""
+    if "若为" not in section_text:
+        return tuple(val for _, val in _parse_kv_bullets(section_text) if val)
+
+    target_marker = f"`{mode.value}`"
+    active = False
+    selected_lines: list[str] = []
+    for line in section_text.splitlines():
+        if re.match(r"^\s*-\s*\*\*若为", line):
+            active = target_marker in line
+            continue
+        if active:
+            selected_lines.append(line)
+    return tuple(val for _, val in _parse_kv_bullets("\n".join(selected_lines)) if val)
 
 
 def _extract_field(text: str, label_pattern: str) -> str:

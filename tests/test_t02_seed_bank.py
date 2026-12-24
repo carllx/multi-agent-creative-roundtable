@@ -240,6 +240,30 @@ class TestT02SeedBank(unittest.TestCase):
             with self.assertRaises(PersistenceUnavailableError):
                 bank_bad.save(require_persisted=True)
 
+    def test_reactivated_unconfirmed_returns_to_parked_and_suggest_revisit(self):
+        """未获确认的 Reactivated 退回 Parked（禁直入 Archived），支持主动复看触发。"""
+        bank = ProjectSeedBank("project-revisit")
+        s1 = bank.discover(
+            category=SeedCategory.SOCIAL_CHANGE,
+            raw_element="夜班通勤末班车",
+            raw_context="凌晨两点站台乘客互相让座却零对话",
+            facts=("站点末班车发车时间 01:45",),
+            interpretations=("低声环境促成非语言默契",),
+            assumptions=("乘客倾向不打扰他人的微信号",),
+        )
+        self.assertEqual(s1.facts, ("站点末班车发车时间 01:45",))
+        self.assertEqual(s1.interpretations, ("低声环境促成非语言默契",))
+        self.assertEqual(s1.assumptions, ("乘客倾向不打扰他人的微信号",))
+        bank.add_framing("S1", "如何在零语言交流中传递安全感？")
+        bank.screen("S1", "暂不匹配当前礼品场景")
+        bank.confirm_selection("S1", select=False, user_confirmed=True)
+        revisit_list = bank.suggest_revisit("zero_selected")
+        self.assertEqual([r.seed_id for r in revisit_list], ["S1"])
+        bank.reactivate("S1", "新增非礼品夜间体验线")
+        # 复看后用户仍未选定，退回 Parked，不得直接进入 Archived
+        back_to_parked = bank.confirm_selection("S1", select=False, user_confirmed=True)
+        self.assertEqual(back_to_parked.status, SeedStatus.PARKED)
+
 
 if __name__ == "__main__":
     unittest.main()

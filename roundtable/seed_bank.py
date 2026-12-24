@@ -82,6 +82,9 @@ class SeedRecord:
     status: SeedStatus = SeedStatus.DISCOVERED
     rationale: str = ""
     user_confirmed: bool = False
+    facts: tuple[str, ...] = ()
+    interpretations: tuple[str, ...] = ()
+    assumptions: tuple[str, ...] = ()
     history: list[str] = field(default_factory=list)
 
 
@@ -136,6 +139,9 @@ class ProjectSeedBank:
         category: SeedCategory | str,
         raw_element: str,
         raw_context: str,
+        facts: tuple[str, ...] | list[str] = (),
+        interpretations: tuple[str, ...] | list[str] = (),
+        assumptions: tuple[str, ...] | list[str] = (),
         seed_id: str | None = None,
     ) -> SeedRecord:
         """记录新发现的具体线索，初始状态为 Discovered。"""
@@ -151,6 +157,9 @@ class ProjectSeedBank:
             category=cat,
             raw_element=raw_element.strip(),
             raw_context=raw_context.strip(),
+            facts=tuple(facts),
+            interpretations=tuple(interpretations),
+            assumptions=tuple(assumptions),
             status=SeedStatus.DISCOVERED,
             history=[SeedStatus.DISCOVERED.value],
         )
@@ -221,8 +230,6 @@ class ProjectSeedBank:
             raise InvalidTransitionError(
                 f"仅 Screened 或 Reactivated 状态可接受用户确认，当前为 {record.status.value}"
             )
-        if record.status == SeedStatus.REACTIVATED and not select:
-            raise InvalidTransitionError("Reactivated 复看确认仅支持入选 Selected")
 
         if select:
             if max_selected is not None:
@@ -270,6 +277,13 @@ class ProjectSeedBank:
         record.status = SeedStatus.ARCHIVED
         record.history.append(SeedStatus.ARCHIVED.value)
         return record
+
+    def suggest_revisit(self, trigger_reason: str) -> list[SeedRecord]:
+        """在零入选、硬条件冲突或项目条件变化时，主动返回 Parked 种子清单供用户复看。"""
+        valid_triggers = ("zero_selected", "hard_condition_conflict", "project_condition_changed")
+        if trigger_reason not in valid_triggers:
+            raise ValueError(f"无效复看触发原因: {trigger_reason}")
+        return [s for s in self._seeds.values() if s.status == SeedStatus.PARKED]
 
     def get(self, seed_id: str) -> SeedRecord:
         """读取当前项目内的指定种子。"""
