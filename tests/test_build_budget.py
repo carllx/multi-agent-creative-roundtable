@@ -60,6 +60,22 @@ class TestBuildAndBudgetGuard(unittest.TestCase):
             self.assertIn("SUBTRACTION_AUDIT_REQUIRED", res.stdout)
             self.assertIn("WARNING:", res.stdout)
 
+    def test_budget_exact_20_percent_boundaries(self):
+        """验证 rules=12670/12671 与 core=13229/13230 精确临界值。"""
+        from unittest.mock import patch
+
+        cases = [
+            (12670, 13229, False, "OK"),
+            (12671, 13229, True, "SUBTRACTION_AUDIT_REQUIRED"),
+            (12670, 13230, True, "SUBTRACTION_AUDIT_REQUIRED"),
+        ]
+        for rules_b, core_b, expected_warn, expected_status in cases:
+            with self.subTest(rules_bytes=rules_b, core_bytes=core_b):
+                with patch.object(build, "measure_core_bytes", return_value={"rules_bytes": rules_b, "core_bytes": core_b}):
+                    report = build.evaluate_budget(REPO_ROOT)
+                    self.assertEqual(report["warn"], expected_warn)
+                    self.assertEqual(report["status"], expected_status)
+
     def test_build_check_detects_outdated_dist(self):
         """dist 过期或缺失时 --check 必须失败，重新 build 后通过。"""
         with tempfile.TemporaryDirectory() as tmp:
