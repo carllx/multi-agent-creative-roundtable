@@ -29,8 +29,12 @@ _避免_：配置表、日志头
 ### 创意流程与双层术语
 
 **种子 (Seed)**：
-从项目上游探索中发现的、具有创作潜力的具体线索（物件、人物、行为、地域、情感、社会变化或矛盾），对应专业方法中的 Theme Identification / Design Opportunity Identification。
+从项目上游探索中发现的、具有创作潜力的具体线索（物件、人物、行为、地域、情感、社会变化或矛盾），对应专业方法中的 Theme Identification / Design Opportunity Identification；支持独立运行发现而不必立即召开会议或生成方案。
 _避免_：灵感、点子、创意
+
+**项目种子库 (Project Seed Bank)**：
+按单个项目独立维护与隔离的种子存储集合，记录入选与未入选种子及其依据；不默认跨项目共享。
+_避免_：通用种子库、全局素材池
 
 **种子筛选 (Seed Screening)**：
 对已发现种子进行整理、初筛并说明入选与未入选理由的过程，对应专业方法中的 Insight Generation；未入选种子仍保留复看权。
