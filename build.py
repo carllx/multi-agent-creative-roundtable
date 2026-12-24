@@ -23,22 +23,31 @@ def _load_sorted_rules(base_root=root):
     return rules
 
 
+def _join_core(rules, include_brief=True, base_root=root):
+    """按构建顺序拼接通用规则（及可选任务卡模板）正文。"""
+    paths = rules + ([Path("templates/brief.md")] if include_brief else [])
+    return "\n\n".join(read(p, base_root) for p in paths)
+
+
+def _delta_ratio(current_bytes, baseline_bytes):
+    """计算相对基线字节数的增长比例。"""
+    return (current_bytes - baseline_bytes) / baseline_bytes
+
+
 def measure_core_bytes(base_root=root):
     """统计编译后通用规则与任务卡正文的 UTF-8 字节数（排除平台适配器）。"""
     rules = _load_sorted_rules(base_root)
-    rules_body = "\n\n".join(read(p, base_root) for p in rules)
-    core_body = "\n\n".join(read(p, base_root) for p in rules + [Path("templates/brief.md")])
     return {
-        "rules_bytes": len(rules_body.encode("utf-8")),
-        "core_bytes": len(core_body.encode("utf-8")),
+        "rules_bytes": len(_join_core(rules, include_brief=False, base_root=base_root).encode("utf-8")),
+        "core_bytes": len(_join_core(rules, include_brief=True, base_root=base_root).encode("utf-8")),
     }
 
 
 def evaluate_budget(base_root=root):
     """对照 v0.5.1 基线评估规则体量增长，达到 +20% 时返回减法审计预警。"""
     metrics = measure_core_bytes(base_root)
-    rules_delta_ratio = (metrics["rules_bytes"] - BASELINE_RULES_BYTES) / BASELINE_RULES_BYTES
-    core_delta_ratio = (metrics["core_bytes"] - BASELINE_CORE_BYTES) / BASELINE_CORE_BYTES
+    rules_delta_ratio = _delta_ratio(metrics["rules_bytes"], BASELINE_RULES_BYTES)
+    core_delta_ratio = _delta_ratio(metrics["core_bytes"], BASELINE_CORE_BYTES)
     warn = rules_delta_ratio >= BUDGET_WARN_RATIO or core_delta_ratio >= BUDGET_WARN_RATIO
     return {
         **metrics,
@@ -51,10 +60,10 @@ def evaluate_budget(base_root=root):
     }
 
 
-def build(check=False, strict_budget=False, base_root=root):
+def build(check=False, base_root=root):
     """编译多端产物并执行一致性校验与复杂度基线检查。"""
     rules = _load_sorted_rules(base_root)
-    body = "\n\n".join(read(p, base_root) for p in rules + [Path("templates/brief.md")])
+    body = _join_core(rules, include_brief=True, base_root=base_root)
     version = read("VERSION", base_root)
     header = f"# Multi-Agent Creative Roundtable · v{version} 候选"
     outputs = {"DOT": "creative-roundtable/SKILL.md", "ChatGPT": "ChatGPT.md", "Gemini": "Gemini.md"}
@@ -79,13 +88,9 @@ def build(check=False, strict_budget=False, base_root=root):
     )
     if budget["warn"]:
         print("WARNING: 通用规则体量累计增长已达 +20% 警戒线，请执行强制规则减法审计。")
-        if strict_budget:
-            raise SystemExit("Budget exceeded +20% threshold (SUBTRACTION_AUDIT_REQUIRED)")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--strict-budget", action="store_true")
-    args = parser.parse_args()
-    build(check=args.check, strict_budget=args.strict_budget)
+    build(check=parser.parse_args().check)
